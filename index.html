@@ -1,0 +1,456 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HACKER TERMINAL v3.0</title>
+    <style>
+        :root {
+            --bg-color: #0d1117;
+            --term-green: #00ff41;
+            --term-red: #ff3333;
+            --term-dim: #003b00;
+            --glass: rgba(0, 255, 65, 0.1);
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--term-green);
+            font-family: 'Courier New', Courier, monospace;
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            overflow: hidden;
+            user-select: none;
+        }
+
+        .container {
+            width: 90%;
+            max-width: 600px;
+            border: 2px solid var(--term-green);
+            padding: 20px;
+            box-shadow: 0 0 20px var(--term-green);
+            background: rgba(0, 0, 0, 0.9);
+            position: relative;
+        }
+
+        h1, h2 {
+            text-align: center;
+            text-transform: uppercase;
+            text-shadow: 0 0 5px var(--term-green);
+            margin-top: 0;
+        }
+
+        /* Status Bar */
+        .status-bar {
+            border-bottom: 1px solid var(--term-green);
+            padding-bottom: 10px;
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.9rem;
+        }
+
+        /* Level Containers */
+        .level {
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            animation: fadeIn 0.5s;
+        }
+
+        .level.active {
+            display: flex;
+        }
+
+        /* Level 1: Wires */
+        .wire-game-area {
+            position: relative;
+            width: 100%;
+            height: 300px;
+            display: flex;
+            justify-content: space-between;
+            padding: 20px 0;
+        }
+
+        .wire-column {
+            display: flex;
+            flex-direction: column;
+            justify-content: space-around;
+            width: 60px;
+            z-index: 2;
+        }
+
+        .socket {
+            width: 40px;
+            height: 40px;
+            border: 2px solid #fff;
+            cursor: pointer;
+            transition: transform 0.2s;
+            position: relative;
+            box-shadow: 0 0 5px rgba(255,255,255,0.5);
+        }
+        
+        .socket:hover { transform: scale(1.1); }
+        .socket.selected { border-color: #fff; box-shadow: 0 0 15px #fff; transform: scale(1.2); }
+        .socket.disabled { opacity: 0.5; cursor: not-allowed; }
+
+        /* Colors for wires */
+        .c-red { background: #ff3333; }
+        .c-blue { background: #3333ff; }
+        .c-green { background: #00ff41; }
+        .c-yellow { background: #ffff33; }
+
+        /* SVG Lines */
+        #wire-svg {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        line {
+            stroke-width: 4;
+            stroke-linecap: round;
+            opacity: 0.8;
+        }
+
+        /* Level 2: Keypad */
+        .keypad-display {
+            background: #000;
+            border: 1px solid var(--term-green);
+            padding: 10px;
+            font-size: 1.5rem;
+            margin-bottom: 20px;
+            width: 80%;
+            text-align: center;
+            letter-spacing: 5px;
+            min-height: 30px;
+        }
+
+        .keypad-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+        }
+
+        .key-btn {
+            background: transparent;
+            border: 1px solid var(--term-green);
+            color: var(--term-green);
+            padding: 15px;
+            font-size: 1.2rem;
+            cursor: pointer;
+            font-family: inherit;
+            transition: all 0.2s;
+        }
+
+        .key-btn:hover { background: var(--glass); box-shadow: 0 0 10px var(--term-green); }
+        .key-btn:active { background: var(--term-green); color: black; }
+
+        /* Reward Section */
+        .reward-grid {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            justify-content: center;
+            margin-top: 20px;
+        }
+
+        .reward-box {
+            padding: 15px 20px;
+            font-weight: bold;
+            border: 1px solid #fff;
+            text-shadow: none;
+            animation: popIn 0.5s ease forwards;
+            opacity: 0;
+        }
+
+        /* Reward Colors */
+        .r-white { background: white; color: black; }
+        .r-blue { background: blue; color: white; }
+        .r-yellow { background: yellow; color: black; }
+        .r-red { background: red; color: white; }
+
+        /* Animations */
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes popIn { 
+            0% { transform: scale(0); opacity: 0; } 
+            80% { transform: scale(1.1); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        
+        .hidden { display: none !important; }
+        .locked-msg { color: var(--term-red); margin-top: 10px; font-size: 0.8rem; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="status-bar">
+        <span id="system-status">СИСТЕМА: ЗАЩИЩЕНА</span>
+        <span id="level-indicator">УРОВЕНЬ: 1/2</span>
+    </div>
+
+    <!-- LEVEL 1: WIRES -->
+    <div id="level-1" class="level active">
+        <h2>МОДУЛЬ ПИТАНИЯ</h2>
+        <p>Соедините контакты по цветам</p>
+        
+        <div class="wire-game-area">
+            <svg id="wire-svg"></svg>
+            
+            <div class="wire-column" id="left-col">
+                <!-- Generated by JS -->
+            </div>
+            
+            <div class="wire-column" id="right-col">
+                <!-- Generated by JS -->
+            </div>
+        </div>
+        <div id="msg-lvl1" class="locked-msg"></div>
+    </div>
+
+    <!-- LEVEL 2: KEYPAD -->
+    <div id="level-2" class="level">
+        <h2>ВЗЛОМ ПАРОЛЯ</h2>
+        <p>Повторите последовательность</p>
+        
+        <div class="keypad-display" id="code-display">WAITING...</div>
+        
+        <div class="keypad-grid">
+            <button class="key-btn" onclick="pressKey(1)">1</button>
+            <button class="key-btn" onclick="pressKey(2)">2</button>
+            <button class="key-btn" onclick="pressKey(3)">3</button>
+            <button class="key-btn" onclick="pressKey(4)">4</button>
+            <button class="key-btn" onclick="pressKey(5)">5</button>
+            <button class="key-btn" onclick="pressKey(6)">6</button>
+        </div>
+        <div id="msg-lvl2" class="locked-msg"></div>
+    </div>
+
+    <!-- WIN SCREEN -->
+    <div id="win-screen" class="level">
+        <h2 style="color: var(--term-green)">ДОСТУП РАЗРЕШЕН</h2>
+        <p>Данные получены:</p>
+        <div class="reward-grid" id="reward-container">
+            <!-- Reward boxes go here -->
+        </div>
+    </div>
+</div>
+
+<script>
+    /* --- CONFIGURATION --- */
+    const colors = ['red', 'blue', 'green', 'yellow'];
+    const rewardSequence = [
+        { text: "Белый", color: "r-white" },
+        { text: "Синий", color: "r-blue" },
+        { text: "Желтый", color: "r-yellow" },
+        { text: "Желтый", color: "r-yellow" },
+        { text: "Синий", color: "r-blue" },
+        { text: "Красный", color: "r-red" }
+    ];
+
+    /* --- STATE --- */
+    let selectedSocket = null;
+    let connections = 0;
+    const totalConnections = 4;
+    
+    let secretCode = [];
+    let userEntry = [];
+
+    /* --- INITIALIZATION --- */
+    window.onload = () => {
+        initLevel1();
+    };
+
+    /* --- LEVEL 1 LOGIC (WIRES) --- */
+    function initLevel1() {
+        const leftCol = document.getElementById('left-col');
+        const rightCol = document.getElementById('right-col');
+        
+        // Create Left Sockets (Ordered)
+        colors.forEach((color, index) => {
+            let div = createSocket(color, 'left', index);
+            leftCol.appendChild(div);
+        });
+
+        // Create Right Sockets (Shuffled)
+        let shuffledColors = [...colors].sort(() => Math.random() - 0.5);
+        shuffledColors.forEach((color, index) => {
+            let div = createSocket(color, 'right', index);
+            rightCol.appendChild(div);
+        });
+    }
+
+    function createSocket(color, side, index) {
+        const div = document.createElement('div');
+        div.className = `socket c-${color}`;
+        div.dataset.color = color;
+        div.dataset.side = side;
+        div.dataset.index = index;
+        div.onclick = () => handleSocketClick(div);
+        return div;
+    }
+
+    function handleSocketClick(socket) {
+        if (socket.classList.contains('disabled')) return;
+
+        // If clicking the same socket, deselect
+        if (selectedSocket === socket) {
+            socket.classList.remove('selected');
+            selectedSocket = null;
+            return;
+        }
+
+        // If nothing selected, select this one
+        if (!selectedSocket) {
+            // Can only start from left for simplicity, or allow both. Let's enforce Left -> Right logic or Any -> Any
+            selectedSocket = socket;
+            socket.classList.add('selected');
+            return;
+        }
+
+        // If we have a selected socket, check if sides are different
+        if (selectedSocket.dataset.side === socket.dataset.side) {
+            // Switch selection
+            selectedSocket.classList.remove('selected');
+            selectedSocket = socket;
+            socket.classList.add('selected');
+            return;
+        }
+
+        // Check Match
+        if (selectedSocket.dataset.color === socket.dataset.color) {
+            // Success
+            drawLine(selectedSocket, socket, getComputedStyle(socket).backgroundColor);
+            selectedSocket.classList.remove('selected');
+            selectedSocket.classList.add('disabled');
+            socket.classList.add('disabled');
+            selectedSocket = null;
+            connections++;
+            
+            if (connections === totalConnections) {
+                setTimeout(finishLevel1, 500);
+            }
+        } else {
+            // Fail
+            socket.classList.add('selected'); // Flash effect logic could go here
+            setTimeout(() => {
+                selectedSocket.classList.remove('selected');
+                socket.classList.remove('selected');
+                selectedSocket = null;
+                document.getElementById('msg-lvl1').innerText = "ОШИБКА СОЕДИНЕНИЯ";
+                setTimeout(() => document.getElementById('msg-lvl1').innerText = "", 1000);
+            }, 200);
+        }
+    }
+
+    function drawLine(startElem, endElem, color) {
+        const svg = document.getElementById('wire-svg');
+        const rect1 = startElem.getBoundingClientRect();
+        const rect2 = endElem.getBoundingClientRect();
+        const containerRect = document.querySelector('.wire-game-area').getBoundingClientRect();
+
+        // Calculate coordinates relative to the SVG container
+        const x1 = rect1.left + rect1.width / 2 - containerRect.left;
+        const y1 = rect1.top + rect1.height / 2 - containerRect.top;
+        const x2 = rect2.left + rect2.width / 2 - containerRect.left;
+        const y2 = rect2.top + rect2.height / 2 - containerRect.top;
+
+        const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+        line.setAttribute('x1', x1);
+        line.setAttribute('y1', y1);
+        line.setAttribute('x2', x2);
+        line.setAttribute('y2', y2);
+        line.setAttribute('stroke', color);
+        
+        svg.appendChild(line);
+    }
+
+    function finishLevel1() {
+        document.getElementById('level-1').classList.remove('active');
+        document.getElementById('level-2').classList.add('active');
+        document.getElementById('level-indicator').innerText = "УРОВЕНЬ: 2/2";
+        initLevel2();
+    }
+
+    /* --- LEVEL 2 LOGIC (KEYPAD) --- */
+    function initLevel2() {
+        // Generate random 4 digit code from 1-6
+        secretCode = [];
+        for(let i=0; i<4; i++) {
+            secretCode.push(Math.floor(Math.random() * 6) + 1);
+        }
+        
+        const display = document.getElementById('code-display');
+        display.innerText = "ЗАГРУЗКА...";
+        
+        setTimeout(() => {
+            display.innerText = secretCode.join(' - ');
+            display.style.color = "var(--term-red)";
+        }, 1000);
+    }
+
+    function pressKey(num) {
+        userEntry.push(num);
+        
+        // Update display to show entered stars or numbers
+        const display = document.getElementById('code-display');
+        display.style.color = "var(--term-green)";
+        display.innerText = userEntry.join(' ');
+
+        // Check correctness so far
+        if (userEntry[userEntry.length - 1] !== secretCode[userEntry.length - 1]) {
+            // Wrong button pressed
+            display.innerText = "ОШИБКА!";
+            display.style.color = "red";
+            userEntry = [];
+            setTimeout(() => {
+                display.innerText = secretCode.join(' - ');
+                display.style.color = "var(--term-red)";
+            }, 800);
+            return;
+        }
+
+        // Check if complete
+        if (userEntry.length === secretCode.length) {
+            display.innerText = "ДОСТУП РАЗРЕШЕН";
+            setTimeout(finishLevel2, 800);
+        }
+    }
+
+    function finishLevel2() {
+        document.getElementById('level-2').classList.remove('active');
+        document.getElementById('win-screen').classList.add('active');
+        document.getElementById('system-status').innerText = "СИСТЕМА: ВЗЛОМАНА";
+        document.getElementById('system-status').style.color = "var(--term-red)";
+        document.getElementById('level-indicator').innerText = "ЗАВЕРШЕНО";
+        
+        showReward();
+    }
+
+    /* --- REWARD LOGIC --- */
+    function showReward() {
+        const container = document.getElementById('reward-container');
+        
+        rewardSequence.forEach((item, index) => {
+            setTimeout(() => {
+                const box = document.createElement('div');
+                box.className = `reward-box ${item.color}`;
+                box.innerText = item.text;
+                container.appendChild(box);
+            }, index * 300); // Staggered animation
+        });
+    }
+</script>
+
+</body>
+</html>
+```
